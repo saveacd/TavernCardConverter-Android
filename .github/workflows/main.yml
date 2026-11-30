@@ -1,0 +1,55 @@
+name: 构建并发布安卓 APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 配置 Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: 运行单元测试并编译 Debug APK
+        run: gradle testDebugUnitTest assembleDebug --no-daemon
+
+      - name: 整理 APK 输出文件
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/TavernCardConverter-v1.0.0-debug.apk
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: TavernCardConverter-v1.0.0-apk
+          path: dist/TavernCardConverter-v1.0.0-debug.apk
+
+      - name: 发布到 GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: 酒馆角色卡转换器 v1.0.0
+          body: |
+            ### 酒馆角色卡转换器 v1.0.0
+            - 本地离线将 SillyTavern 角色卡 PNG 无损转换为格式化 JSON
+            - 完整兼容 Character Card V1 / V2 (`chara`) 与 V3 (`ccv3`)，支持双区块切换导出
+            - 兼容 `tEXt` / `zTXt` / `iTXt`（含压缩块）与 UTF-8 中文/Emoji
+            - 支持单张预览、一键复制、导出 `.json` 及批量转换
+          files: dist/TavernCardConverter-v1.0.0-debug.apk
